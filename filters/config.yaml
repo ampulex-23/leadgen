@@ -1,0 +1,40 @@
+# filters/config.yaml - Конфигурируемые параметры системы
+
+# Фильтры компаний
+filters:
+  min_revenue: 5000000        # Минимальная выручка (руб), 0 = без ограничений
+  max_revenue: 0              # Максимальная выручка, 0 = без ограничений
+  min_employees: 0            # Минимальная численность
+  max_employees: 0            # Максимальная численность
+  exclude_statuses:           # Исключаемые статусы компаний
+    - LIQUIDATED
+    - LIQUIDATING
+    - BANKRUPT
+  exclude_opf:                # Исключаемые ОПФ
+    - ИП                      # Индивидуальные предприниматели
+
+# Стоп-слова для исключения кадровых агентств
+stopwords:
+  - кадровое агентство
+  - hr
+  - staff
+  - рекрутинг
+  - подбор персонала
+  - headhunter
+  - superjob
+  - работа.ру
+  - zarplata.ru
+  - кадры
+  - персонал
+
+# Лимиты API
+limits:
+  vektor_daily: 1000          # Пробивов в сутки
+  dadata_daily: 10000         # Запросов DaData
+  hh_per_minute: 5            # Запросов к HH API в минуту
+
+# Уведомления
+notifications:
+  hot_leads: true             # Отправлять горячие лиды в Telegram
+  daily_report: true          # Ежедневный отчёт
+  low_balance_alert: 1000     # Порог баланса для уведомления (руб)

@@ -1,0 +1,70 @@
+# filters/sources.yaml - Настройка источников данных
+
+sources:
+  headhunter:
+    enabled: true
+    priority: 1               # Первый приоритет
+    schedule: '*/30 * * * *'  # Каждые 30 минут
+    filters:
+      areas:                  # Регионы (коды HH)
+        - 1                   # Москва
+        - 2                   # Санкт-Петербург
+        - 3                   # Екатеринбург
+      keywords:               # Ключевые слова в вакансиях
+        - директор
+        - руководитель
+        - генеральный директор
+        - коммерческий директор
+        - финансовый директор
+      professional_roles:     # Профессиональные роли (коды HH)
+        - 26                  # Высший менеджмент
+        - 36                  # Руководитель проектов
+      exclude_keywords:       # Исключить вакансии с этими словами
+        - стажёр
+        - junior
+        - помощник
+
+  avito:
+    enabled: true
+    priority: 2
+    schedule: '0 * * * *'     # Каждый час
+    sections:
+      jobs:                   # Раздел вакансий
+        enabled: true
+        categories:
+          - /moskva/vakansii
+          - /sankt-peterburg/vakansii
+        keywords:
+          - директор
+          - руководитель
+      services:               # Раздел услуг
+        enabled: true
+        categories:
+          - /moskva/predlozheniya-uslug/stroitelstvo
+          - /moskva/predlozheniya-uslug/delovye-uslugi
+          - /moskva/predlozheniya-uslug/it-internet-telekom
+
+  yandex_maps:
+    enabled: true
+    priority: 3
+    schedule: '0 3 * * *'     # Раз в день в 3:00
+    search_queries:
+      - строительная компания
+      - проектная организация
+      - архитектурное бюро
+      - юридическая компания
+    regions:
+      - Москва
+      - Санкт-Петербург
+
+  twogis:
+    enabled: true
+    priority: 3
+    schedule: '0 4 * * *'     # Раз в день в 4:00
+    search_queries:
+      - строительство
+      - проектирование
+      - архитектура
+    region_ids:
+      - 32                    # Москва
+      - 38                    # Санкт-Петербург
