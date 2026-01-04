@@ -33,8 +33,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Install Playwright browsers
 RUN playwright install chromium
 
-# Copy application code
-COPY . .
+# Copy application code into leadgen package
+COPY . /app/leadgen/
 
 # Create directories
 RUN mkdir -p /app/exports /app/logs

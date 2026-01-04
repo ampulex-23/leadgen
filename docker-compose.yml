@@ -36,6 +36,9 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: leadgen_app
+    command: uvicorn leadgen.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -49,6 +52,7 @@ services:
     volumes:
       - ./exports:/app/exports
       - ./logs:/app/logs
+    restart: unless-stopped
 
   celery_worker:
     build:
