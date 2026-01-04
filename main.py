@@ -58,6 +58,21 @@ async def health():
     return {'status': 'healthy'}
 
 
+@app.get('/callback')
+async def oauth_callback(code: str = None, error: str = None):
+    """OAuth callback for HH.ru and other services."""
+    if error:
+        return {'status': 'error', 'error': error}
+    if code:
+        return {
+            'status': 'ok',
+            'message': 'Authorization code received',
+            'code': code,
+            'next_step': 'Exchange this code for access token via API',
+        }
+    return {'status': 'waiting', 'message': 'No code received'}
+
+
 @app.get('/api/stats')
 async def get_stats():
     """Get system statistics."""
