@@ -1,3 +1,4 @@
+import os
 from pydantic_settings import BaseSettings
 from pydantic import Field
 from typing import Optional
@@ -5,18 +6,12 @@ from pathlib import Path
 
 
 class DatabaseSettings(BaseSettings):
-    url: str = Field(default='postgresql://postgres:postgres@localhost:5432/leadgen')
+    url: str = Field(default_factory=lambda: os.environ.get('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/leadgen'))
     echo: bool = Field(default=False)
-
-    class Config:
-        env_prefix = 'DATABASE_'
 
 
 class RedisSettings(BaseSettings):
-    url: str = Field(default='redis://localhost:6379/0')
-
-    class Config:
-        env_prefix = 'REDIS_'
+    url: str = Field(default_factory=lambda: os.environ.get('REDIS_URL', 'redis://localhost:6379/0'))
 
 
 class HeadHunterSettings(BaseSettings):
@@ -89,6 +84,8 @@ class Settings(BaseSettings):
     class Config:
         env_file = '.env'
         env_file_encoding = 'utf-8'
+        extra = 'ignore'
 
 
+# Load settings - env vars take precedence over .env file
 settings = Settings()

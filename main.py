@@ -24,10 +24,19 @@ async def lifespan(app: FastAPI):
     setup_logging(debug=settings.debug)
     log.info('Starting LeadGen System', app_name=settings.app_name)
     
-    # Initialize database
-    log.info('Initializing database...')
-    await init_db()
-    log.info('Database initialized')
+    # Initialize database with retry
+    for attempt in range(5):
+        try:
+            log.info('Initializing database...', attempt=attempt + 1)
+            await init_db()
+            log.info('Database initialized')
+            break
+        except Exception as e:
+            log.warning('Database init failed, retrying...', error=str(e), attempt=attempt + 1)
+            if attempt < 4:
+                await asyncio.sleep(2)
+            else:
+                log.error('Database init failed after 5 attempts')
     
     yield
     

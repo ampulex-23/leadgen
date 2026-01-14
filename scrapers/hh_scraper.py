@@ -25,7 +25,7 @@ class HHScraper(BaseScraper):
         self.client = httpx.AsyncClient(
             base_url=self.BASE_URL,
             headers={
-                'User-Agent': 'LeadGen/1.0 (contact@example.com)',
+                'User-Agent': 'LeadGen/1.0 (frwalkr@gmail.com)',
                 'Accept': 'application/json',
             },
             timeout=30.0,
@@ -91,14 +91,7 @@ class HHScraper(BaseScraper):
             'order_by': 'publication_time',
         }
         
-        if professional_roles:
-            params['professional_role'] = professional_roles
-        
-        # Exclude keywords
-        exclude_keywords = self.config.get('filters', {}).get('exclude_keywords', [])
-        if exclude_keywords:
-            exclude_text = ' '.join([f'NOT {kw}' for kw in exclude_keywords])
-            params['text'] = f'{text} {exclude_text}'
+        # Note: professional_roles parameter removed as HH API returns 400 with multiple values
         
         try:
             # Respect rate limits

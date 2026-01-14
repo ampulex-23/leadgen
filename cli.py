@@ -22,7 +22,7 @@ import click
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from leadgen.config.logging import setup_logging, get_logger
-from leadgen.core.database import init_db, AsyncSessionLocal
+from leadgen.core.database import get_session
 
 log = get_logger(__name__)
 
@@ -51,7 +51,7 @@ def import_accounts(filepath: str):
     async def run():
         from leadgen.accounts.avito_accounts import AvitoAccountManager
         
-        async with AsyncSessionLocal() as db:
+        async with get_session() as db:
             manager = AvitoAccountManager(db)
             count = await manager.import_accounts(filepath)
             click.echo(f'Imported {count} accounts')
@@ -65,7 +65,7 @@ def validate_accounts():
     async def run():
         from leadgen.accounts.account_validator import AccountValidator
         
-        async with AsyncSessionLocal() as db:
+        async with get_session() as db:
             validator = AccountValidator(db)
             valid, invalid = await validator.validate_all_pending()
             click.echo(f'Validation complete: {valid} valid, {invalid} invalid')
@@ -109,7 +109,7 @@ def stats():
         from leadgen.accounts.avito_accounts import AvitoAccountManager
         from leadgen.deanon.budget_manager import BudgetManager
         
-        async with AsyncSessionLocal() as db:
+        async with get_session() as db:
             # Lead stats
             total_leads = await db.execute(select(func.count(Lead.id)))
             new_leads = await db.execute(
@@ -161,7 +161,7 @@ def process_leads():
         from leadgen.enrichment.company_enricher import CompanyEnricher
         from leadgen.deanon.phone_finder import PhoneFinder
         
-        async with AsyncSessionLocal() as db:
+        async with get_session() as db:
             leads = await LeadCRUD.get_pending(db, LeadStatus.NEW, limit=50)
             click.echo(f'Processing {len(leads)} leads...')
             
