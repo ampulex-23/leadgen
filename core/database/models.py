@@ -58,6 +58,74 @@ class Company(Base):
     persons: Mapped[List['Person']] = relationship(back_populates='company')
 
 
+class CompanyIdentification(Base):
+    __tablename__ = 'company_identifications'
+    
+    id: Mapped[int] = mapped_column(primary_key=True)
+    raw_name: Mapped[str] = mapped_column(String(500), unique=True, nullable=False, index=True)
+    inn: Mapped[Optional[str]] = mapped_column(String(12))
+    kpp: Mapped[Optional[str]] = mapped_column(String(9))
+    ogrn: Mapped[Optional[str]] = mapped_column(String(15))
+    legal_name: Mapped[Optional[str]] = mapped_column(String(500))
+    legal_name_full: Mapped[Optional[str]] = mapped_column(String(1000))
+    opf: Mapped[Optional[str]] = mapped_column(String(100))
+    legal_address: Mapped[Optional[str]] = mapped_column(Text)
+    address_region: Mapped[Optional[str]] = mapped_column(String(10))
+    revenue: Mapped[Optional[int]] = mapped_column(BigInteger)
+    expense: Mapped[Optional[int]] = mapped_column(BigInteger)
+    employee_count: Mapped[Optional[int]] = mapped_column(Integer)
+    okved: Mapped[Optional[str]] = mapped_column(String(10))
+    okved_name: Mapped[Optional[str]] = mapped_column(String(500))
+    status: Mapped[Optional[str]] = mapped_column(String(200))
+    registration_date: Mapped[Optional[str]] = mapped_column(String(20))
+    director_name: Mapped[Optional[str]] = mapped_column(String(255))
+    director_position: Mapped[Optional[str]] = mapped_column(String(255))
+    director_inn: Mapped[Optional[str]] = mapped_column(String(12))
+    director_phone: Mapped[Optional[str]] = mapped_column(String(50))
+    founders_json: Mapped[Optional[str]] = mapped_column(Text)
+    managers_json: Mapped[Optional[str]] = mapped_column(Text)
+    capital_sum: Mapped[Optional[int]] = mapped_column(BigInteger)
+    capital_type: Mapped[Optional[str]] = mapped_column(String(100))
+    taxes_json: Mapped[Optional[str]] = mapped_column(Text)
+    activities_json: Mapped[Optional[str]] = mapped_column(Text)
+    phones_json: Mapped[Optional[str]] = mapped_column(Text)
+    emails_json: Mapped[Optional[str]] = mapped_column(Text)
+    websites_json: Mapped[Optional[str]] = mapped_column(Text)
+    tax_system: Mapped[Optional[str]] = mapped_column(String(50))
+    entity_type: Mapped[Optional[str]] = mapped_column(String(10))
+    hh_industries_json: Mapped[Optional[str]] = mapped_column(Text)  # Отрасли из HH API
+    hh_site_url: Mapped[Optional[str]] = mapped_column(String(500))  # Сайт компании из HH
+    hh_employer_id: Mapped[Optional[str]] = mapped_column(String(20))  # ID работодателя в HH
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class PersonIdentification(Base):
+    """Данные физлица из ФНС (учредители, директора)."""
+    __tablename__ = 'person_identifications'
+    
+    id: Mapped[int] = mapped_column(primary_key=True)
+    inn: Mapped[str] = mapped_column(String(12), unique=True, nullable=False, index=True)
+    full_name: Mapped[Optional[str]] = mapped_column(String(500))
+    
+    # ИП данные (если есть)
+    ogrnip: Mapped[Optional[str]] = mapped_column(String(15))
+    ip_status: Mapped[Optional[str]] = mapped_column(String(100))
+    ip_registration_date: Mapped[Optional[str]] = mapped_column(String(20))
+    ip_termination_date: Mapped[Optional[str]] = mapped_column(String(20))
+    ip_address: Mapped[Optional[str]] = mapped_column(Text)
+    ip_okved: Mapped[Optional[str]] = mapped_column(String(10))
+    ip_okved_name: Mapped[Optional[str]] = mapped_column(String(500))
+    
+    # Контакты
+    email: Mapped[Optional[str]] = mapped_column(String(255))
+    
+    # Связанные компании (JSON)
+    related_companies_json: Mapped[Optional[str]] = mapped_column(Text)
+    
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class Lead(Base):
     __tablename__ = 'leads'
     

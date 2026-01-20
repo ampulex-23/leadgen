@@ -121,44 +121,93 @@ class DaDataClient:
     
     def parse_company_data(self, suggestion: dict) -> dict:
         """Parse DaData suggestion to structured company data."""
-        data = suggestion.get('data', {})
+        data = suggestion.get('data') or {}
+        name_data = data.get('name') or {}
+        opf_data = data.get('opf') or {}
+        address_data = data.get('address') or {}
+        state_data = data.get('state') or {}
+        finance_data = data.get('finance') or {}
+        management_data = data.get('management') or {}
+        founders_list = data.get('founders') or []
+        managers_list = data.get('managers') or []
+        okveds_list = data.get('okveds') or []
+        
+        # Get main OKVED name from okveds list or local reference
+        okved_name = None
+        main_okved = data.get('okved')
+        if main_okved:
+            # Try from okveds list first (if available in paid plan)
+            if okveds_list:
+                for okved_item in okveds_list:
+                    if okved_item.get('code') == main_okved and okved_item.get('main'):
+                        okved_name = okved_item.get('name')
+                        break
+            # Fallback to local reference
+            if not okved_name:
+                from leadgen.enrichment.okved_reference import get_okved_name
+                okved_name = get_okved_name(main_okved)
         
         return {
             'inn': data.get('inn'),
             'ogrn': data.get('ogrn'),
             'kpp': data.get('kpp'),
-            'name_full': data.get('name', {}).get('full_with_opf'),
-            'name_short': data.get('name', {}).get('short_with_opf'),
-            'opf': data.get('opf', {}).get('short'),
-            'address': data.get('address', {}).get('value'),
+            'name_full': name_data.get('full_with_opf'),
+            'name_short': name_data.get('short_with_opf'),
+            'opf': opf_data.get('short'),
+            'opf_full': opf_data.get('full'),
+            'address': address_data.get('value'),
             'okved': data.get('okved'),
-            'okved_type': data.get('okved_type'),
-            'status': data.get('state', {}).get('status'),
-            'registration_date': data.get('state', {}).get('registration_date'),
-            'revenue': data.get('finance', {}).get('income'),
-            'expense': data.get('finance', {}).get('expense'),
+            'okved_name': okved_name,
+            'okveds': [
+                {
+                    'code': o.get('code'),
+                    'name': o.get('name'),
+                    'main': o.get('main', False),
+                }
+                for o in okveds_list
+            ],
+            'status': state_data.get('status'),
+            'registration_date': self._format_timestamp(state_data.get('registration_date')),
+            'liquidation_date': self._format_timestamp(state_data.get('liquidation_date')),
+            'revenue': finance_data.get('income'),
+            'expense': finance_data.get('expense'),
+            'debt': finance_data.get('debt'),
+            'penalty': finance_data.get('penalty'),
             'employee_count': data.get('employee_count'),
+            'branch_count': data.get('branch_count'),
             'director': {
-                'name': data.get('management', {}).get('name'),
-                'post': data.get('management', {}).get('post'),
+                'name': management_data.get('name'),
+                'post': management_data.get('post'),
+                'inn': management_data.get('inn'),
             },
             'founders': [
                 {
                     'name': f.get('name'),
                     'inn': f.get('inn'),
-                    'share': f.get('share', {}).get('value'),
+                    'share': (f.get('share') or {}).get('value'),
+                    'type': f.get('type'),
                 }
-                for f in data.get('founders', [])
+                for f in founders_list
             ],
             'managers': [
                 {
                     'name': m.get('name'),
                     'inn': m.get('inn'),
                     'post': m.get('post'),
+                    'type': m.get('type'),
                 }
-                for m in data.get('managers', [])
+                for m in managers_list
             ],
         }
+    
+    def _format_timestamp(self, timestamp) -> str | None:
+        """Convert DaData timestamp (milliseconds) to date string."""
+        if not timestamp:
+            return None
+        if isinstance(timestamp, int):
+            from datetime import datetime
+            return datetime.fromtimestamp(timestamp / 1000).strftime('%Y-%m-%d')
+        return str(timestamp)
     
     async def close(self):
         """Close HTTP client."""

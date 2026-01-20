@@ -6,12 +6,12 @@ services:
     container_name: leadgen_db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: Lg3n_Pr0d_2026!Sec
       POSTGRES_DB: leadgen
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -21,8 +21,8 @@ services:
   redis:
     image: redis:7-alpine
     container_name: leadgen_redis
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -45,7 +45,7 @@ services:
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/leadgen
+      DATABASE_URL: postgresql://postgres:Lg3n_Pr0d_2026!Sec@db:5432/leadgen
       REDIS_URL: redis://redis:6379/0
     env_file:
       - .env
@@ -59,14 +59,14 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: leadgen_worker
-    command: celery -A leadgen.core.queue.celery_app worker --loglevel=info --concurrency=4
+    command: celery -A leadgen.core.queue.celery_app worker --loglevel=info --pool=solo
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/leadgen
+      DATABASE_URL: postgresql://postgres:Lg3n_Pr0d_2026!Sec@db:5432/leadgen
       REDIS_URL: redis://redis:6379/0
     env_file:
       - .env
@@ -86,10 +86,20 @@ services:
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/leadgen
+      DATABASE_URL: postgresql://postgres:Lg3n_Pr0d_2026!Sec@db:5432/leadgen
       REDIS_URL: redis://redis:6379/0
     env_file:
       - .env
+
+  telegram_bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: leadgen_bot
+    command: python -m leadgen.bot
+    env_file:
+      - .env
+    restart: unless-stopped
 
 volumes:
   postgres_data:

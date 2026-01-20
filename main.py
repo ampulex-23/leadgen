@@ -8,9 +8,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
 from leadgen.config import settings
+from leadgen.api import router as api_router
 from leadgen.config.logging import setup_logging, get_logger
 from leadgen.core.database import init_db, get_session
 from leadgen.core.database.crud import LeadCRUD, CompanyCRUD
@@ -49,6 +51,16 @@ app = FastAPI(
     version='1.0.0',
     lifespan=lifespan,
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['*'],
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
+
+app.include_router(api_router)
 
 
 @app.get('/')

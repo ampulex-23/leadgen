@@ -38,6 +38,7 @@ class TelegramSettings(BaseSettings):
     chat_id: Optional[str] = Field(default=None)
     api_id: Optional[str] = Field(default=None)
     api_hash: Optional[str] = Field(default=None)
+    phone: Optional[str] = Field(default=None)
 
     class Config:
         env_prefix = 'TELEGRAM_'
@@ -71,6 +72,7 @@ class Settings(BaseSettings):
     app_name: str = Field(default='LeadGen System')
     debug: bool = Field(default=False)
     base_dir: Path = Field(default=Path(__file__).parent.parent)
+    openai_api_key: Optional[str] = Field(default=None)
     
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)

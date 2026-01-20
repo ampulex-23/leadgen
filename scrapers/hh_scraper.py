@@ -129,6 +129,7 @@ class HHScraper(BaseScraper):
         area = raw.get('area', {})
         
         company_name = employer.get('name', '')
+        employer_id = employer.get('id')
         
         # Skip if matches stopwords
         if self.should_skip({'company_name': company_name, 'description': raw.get('snippet', {}).get('responsibility', '')}):
@@ -141,6 +142,7 @@ class HHScraper(BaseScraper):
             'phone': None,  # HH doesn't expose phones in API
             'address': area.get('name', ''),
             'description': raw.get('name', ''),  # Vacancy title
+            'hh_employer_id': str(employer_id) if employer_id else None,
         }
     
     async def get_employer_details(self, employer_id: str) -> Optional[dict]:

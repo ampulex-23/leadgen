@@ -3,7 +3,7 @@ from typing import List, Optional, Any
 from datetime import datetime
 
 from leadgen.config.logging import get_logger
-from leadgen.core.database import AsyncSessionLocal
+from leadgen.core.database import get_session
 from leadgen.core.database.models import Lead, LeadSource, LeadStatus
 from leadgen.core.database.crud import LeadCRUD
 
@@ -39,7 +39,7 @@ class BaseScraper(ABC):
             listings = await self.fetch_listings()
             log.info('Fetched listings', count=len(listings))
             
-            async with AsyncSessionLocal() as db:
+            async with get_session() as db:
                 for raw in listings:
                     try:
                         await self.process_listing(db, raw)
