@@ -5,7 +5,7 @@ from leadgen.config.logging import get_logger
 
 log = get_logger(__name__)
 
-FNS_API_KEY = '0775208fa2bb3c5137cc92b8fb9fa59e17b540e3'
+FNS_API_KEY = 'e111fc404d0bbda7181491e75bf922390c7c8ba7'
 FNS_BASE_URL = 'https://api-fns.ru/api'
 
 

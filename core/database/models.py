@@ -96,6 +96,8 @@ class CompanyIdentification(Base):
     hh_industries_json: Mapped[Optional[str]] = mapped_column(Text)  # Отрасли из HH API
     hh_site_url: Mapped[Optional[str]] = mapped_column(String(500))  # Сайт компании из HH
     hh_employer_id: Mapped[Optional[str]] = mapped_column(String(20))  # ID работодателя в HH
+    deanon_results_json: Mapped[Optional[str]] = mapped_column(Text)  # Результаты пробива (VEKTOR + Dyxless)
+    deanon_at: Mapped[Optional[datetime]] = mapped_column(DateTime)  # Дата последнего пробива
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 

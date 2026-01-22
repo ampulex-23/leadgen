@@ -285,8 +285,13 @@ async def get_leads(
                 pass
         
         if search:
-            query = query.where(Lead.raw_company_name.ilike(f'%{search}%'))
-            count_query = count_query.where(Lead.raw_company_name.ilike(f'%{search}%'))
+            from sqlalchemy import or_
+            search_filter = or_(
+                Lead.raw_company_name.ilike(f'%{search}%'),
+                Lead.raw_description.ilike(f'%{search}%'),
+            )
+            query = query.where(search_filter)
+            count_query = count_query.where(search_filter)
         
         total_result = await session.execute(count_query)
         total = total_result.scalar() or 0
@@ -590,15 +595,36 @@ async def ai_search_organizations(
 @router.get('/organizations', response_model=OrganizationsListResponse)
 async def get_organizations(
     page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=100),
+    per_page: int = Query(50, ge=1, le=100),
     search: Optional[str] = None,
     names: Optional[str] = None,
+    filter_type: Optional[str] = Query(None, description='all, enriched, deanon'),
     _: str = Depends(verify_token),
 ):
     import json
     async with get_session() as session:
         from sqlalchemy import select, func, distinct
         from leadgen.core.database.models import Lead, CompanyIdentification
+        
+        # Get filtered company names first if filter is applied
+        filter_names = None
+        if filter_type == 'enriched':
+            ident_q = select(CompanyIdentification.raw_name).where(
+                CompanyIdentification.raw_name.isnot(None)
+            )
+            result = await session.execute(ident_q)
+            filter_names = [r[0] for r in result.all()]
+        elif filter_type == 'deanon':
+            ident_q = select(CompanyIdentification.raw_name).where(
+                CompanyIdentification.raw_name.isnot(None),
+                CompanyIdentification.director_phone.isnot(None)
+            )
+            result = await session.execute(ident_q)
+            filter_names = [r[0] for r in result.all()]
+        
+        # Return empty if filter applied but no matches
+        if filter_names is not None and len(filter_names) == 0:
+            return OrganizationsListResponse(items=[], total=0, page=page, per_page=per_page, pages=0)
         
         base_query = select(
             Lead.raw_company_name,
@@ -610,6 +636,10 @@ async def get_organizations(
             func.max(Lead.raw_address).label('sample_address'),
         ).where(Lead.raw_company_name.isnot(None))
         
+        # Apply enriched/deanon filter
+        if filter_names is not None:
+            base_query = base_query.where(Lead.raw_company_name.in_(filter_names))
+        
         # Filter by specific names (from AI search)
         if names:
             name_list = names.split('|||')
@@ -620,6 +650,8 @@ async def get_organizations(
         base_query = base_query.group_by(Lead.raw_company_name)
         
         count_subquery = select(func.count(distinct(Lead.raw_company_name))).where(Lead.raw_company_name.isnot(None))
+        if filter_names is not None:
+            count_subquery = count_subquery.where(Lead.raw_company_name.in_(filter_names))
         if search:
             count_subquery = count_subquery.where(Lead.raw_company_name.ilike(f'%{search}%'))
         
@@ -1266,13 +1298,25 @@ async def enrich_all_organizations_hh(
             await scraper.close()
 
 
-@router.post('/organizations/deanon', response_model=DeanonResponse)
+class DeanonResultsResponse(BaseModel):
+    success: bool
+    director_name: Optional[str] = None
+    director_phone: Optional[str] = None
+    deanon_results: Optional[dict] = None
+    deanon_at: Optional[str] = None
+    error: Optional[str] = None
+
+
+@router.post('/organizations/deanon', response_model=DeanonResultsResponse)
 async def deanon_organization(
     request: DeanonRequest,
     _: str = Depends(verify_token),
 ):
-    """Пробив контактов ЛПР через VEKTOR Bot."""
+    """Пробив контактов ЛПР через VEKTOR Bot и Dyxless API."""
+    import json
+    from datetime import datetime
     from leadgen.deanon.vektor_client import VektorClient
+    from leadgen.deanon.dyxless_client import DyxlessClient
     from leadgen.core.database.models import CompanyIdentification
     
     async with get_session() as session:
@@ -1284,48 +1328,139 @@ async def deanon_organization(
         identification = result.scalar_one_or_none()
         
         if not identification:
-            return DeanonResponse(success=False, error='Сначала обогатите данные компании через DaData')
+            return DeanonResultsResponse(success=False, error='Сначала обогатите данные компании через ФНС')
         
         if not identification.director_name:
-            return DeanonResponse(success=False, error='Директор не найден в данных DaData')
+            return DeanonResultsResponse(success=False, error='Директор не найден в данных ФНС')
         
-        if identification.director_phone:
-            return DeanonResponse(
-                success=True,
-                director_name=identification.director_name,
-                director_phone=identification.director_phone,
-            )
+        # Collect results from both services
+        deanon_results = {
+            'vektor': {'status': 'pending', 'data': []},
+            'dyxless': {'status': 'pending', 'data': []},
+        }
+        found_phone = None
+        found_by_inn = False  # Flag for INN match (highest priority)
+        vektor_phone = None
         
+        # 1. Search via Dyxless by FIO (priority - can match by INN)
+        dyxless = DyxlessClient()
+        try:
+            dyxless_result = await dyxless.search_by_name(identification.director_name)
+            if dyxless_result.get('status') and dyxless_result.get('data'):
+                parsed = dyxless.parse_results(dyxless_result)
+                deanon_results['dyxless'] = {
+                    'status': 'success',
+                    'counts': dyxless_result.get('counts', 0),
+                    'data': parsed,
+                    'raw': dyxless_result.get('data', []),
+                }
+                # Find best phone match using INN (highest priority)
+                if identification.director_inn:
+                    inn_match = dyxless.find_best_match(
+                        parsed,
+                        director_inn=identification.director_inn,
+                        director_name=None,  # Only INN match
+                    )
+                    if inn_match:
+                        found_phone = inn_match
+                        found_by_inn = True
+                        log.info('Phone found by INN match', inn=identification.director_inn)
+                
+                # If no INN match, try name match
+                if not found_phone:
+                    found_phone = dyxless.find_best_match(
+                        parsed,
+                        director_inn=None,
+                        director_name=identification.director_name,
+                    )
+            else:
+                deanon_results['dyxless'] = {
+                    'status': 'not_found',
+                    'message': dyxless_result.get('message'),
+                    'data': [],
+                }
+        except Exception as e:
+            log.error('Dyxless deanon failed', error=str(e))
+            deanon_results['dyxless'] = {'status': 'error', 'error': str(e), 'data': []}
+        finally:
+            await dyxless.close()
+        
+        # 2. Search via VEKTOR (fallback if no INN match)
         vektor = VektorClient()
         try:
-            phones = await vektor.search_by_fio(
+            vektor_phones = await vektor.search_by_fio(
                 fio=identification.director_name,
                 company_name=identification.legal_name or request.company_name,
                 use_ai_matching=True,
             )
-            
-            if not phones:
-                return DeanonResponse(
-                    success=False,
-                    director_name=identification.director_name,
-                    error='Контакты не найдены в VEKTOR'
-                )
-            
-            identification.director_phone = phones[0]
-            await session.commit()
-            
-            log.info('Director phone found', company=request.company_name, director=identification.director_name)
-            
-            return DeanonResponse(
-                success=True,
-                director_name=identification.director_name,
-                director_phone=phones[0],
-            )
+            if vektor_phones:
+                deanon_results['vektor'] = {
+                    'status': 'success',
+                    'data': [{'phone': DyxlessClient.normalize_phone(p)} for p in vektor_phones],
+                }
+                vektor_phone = DyxlessClient.normalize_phone(vektor_phones[0])
+            else:
+                deanon_results['vektor'] = {'status': 'not_found', 'data': []}
         except Exception as e:
-            log.error('Deanon failed', company=request.company_name, error=str(e))
-            return DeanonResponse(success=False, error=str(e))
+            log.error('VEKTOR deanon failed', error=str(e))
+            deanon_results['vektor'] = {'status': 'error', 'error': str(e), 'data': []}
         finally:
             await vektor.close()
+        
+        # Use VEKTOR result only if no Dyxless match (INN match has priority)
+        if not found_phone and vektor_phone:
+            found_phone = vektor_phone
+        
+        # Save results
+        now = datetime.utcnow()
+        identification.deanon_results_json = json.dumps(deanon_results, ensure_ascii=False)
+        identification.deanon_at = now
+        if found_phone:
+            identification.director_phone = found_phone
+        
+        await session.commit()
+        
+        log.info('Deanon completed', company=request.company_name, found_phone=bool(found_phone))
+        
+        return DeanonResultsResponse(
+            success=True,
+            director_name=identification.director_name,
+            director_phone=found_phone,
+            deanon_results=deanon_results,
+            deanon_at=now.isoformat(),
+        )
+
+
+@router.get('/organizations/{company_name}/deanon-results')
+async def get_deanon_results(
+    company_name: str,
+    _: str = Depends(verify_token),
+):
+    """Получить сохранённые результаты пробива."""
+    import json
+    from leadgen.core.database.models import CompanyIdentification
+    
+    async with get_session() as session:
+        from sqlalchemy import select
+        
+        result = await session.execute(
+            select(CompanyIdentification).where(CompanyIdentification.raw_name == company_name)
+        )
+        identification = result.scalar_one_or_none()
+        
+        if not identification:
+            return {'success': False, 'error': 'Организация не найдена'}
+        
+        if not identification.deanon_results_json:
+            return {'success': False, 'error': 'Пробив не выполнялся'}
+        
+        return {
+            'success': True,
+            'director_name': identification.director_name,
+            'director_phone': identification.director_phone,
+            'deanon_results': json.loads(identification.deanon_results_json),
+            'deanon_at': identification.deanon_at.isoformat() if identification.deanon_at else None,
+        }
 
 
 _telegram_client = None
