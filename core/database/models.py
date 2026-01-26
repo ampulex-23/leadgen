@@ -98,6 +98,9 @@ class CompanyIdentification(Base):
     hh_employer_id: Mapped[Optional[str]] = mapped_column(String(20))  # ID работодателя в HH
     deanon_results_json: Mapped[Optional[str]] = mapped_column(Text)  # Результаты пробива (VEKTOR + Dyxless)
     deanon_at: Mapped[Optional[datetime]] = mapped_column(DateTime)  # Дата последнего пробива
+    deanon_failed: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)  # Пробив не удался
+    deanon_error: Mapped[Optional[str]] = mapped_column(String(500))  # Причина неудачи пробива
+    enrichment_stage: Mapped[Optional[str]] = mapped_column(String(20))  # inn_found, enriched
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 

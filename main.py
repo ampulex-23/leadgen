@@ -7,8 +7,9 @@ from contextlib import asynccontextmanager
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from leadgen.config import settings
@@ -62,10 +63,18 @@ app.add_middleware(
 
 app.include_router(api_router)
 
+# Mount static files for frontend
+static_path = Path('/app/static')
+if static_path.exists():
+    app.mount('/assets', StaticFiles(directory=static_path / 'assets'), name='assets')
+
 
 @app.get('/')
 async def root():
-    """Health check endpoint."""
+    """Serve frontend or health check."""
+    index_path = Path('/app/static/index.html')
+    if index_path.exists():
+        return FileResponse(index_path)
     return {
         'status': 'ok',
         'app': settings.app_name,

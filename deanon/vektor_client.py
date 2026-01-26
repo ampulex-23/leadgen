@@ -65,7 +65,7 @@ class VektorClient:
             # Extract phones from response
             phones = self._extract_phones(response)
             
-            log.info('VEKTOR search completed', phones_found=len(phones))
+            log.info('VEKTOR search completed', phones_found=len(phones), raw_response=response[:500] if response else 'empty')
             return phones
             
         except Exception as e:

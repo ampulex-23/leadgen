@@ -46,11 +46,26 @@ class TelegramSettings(BaseSettings):
 
 class VektorSettings(BaseSettings):
     bot_username: str = Field(default='@VEKTOR_MPFey_Robot')
+    api_token: Optional[str] = Field(default=None)
     daily_limit: int = Field(default=1000)
     response_timeout: int = Field(default=30)
 
     class Config:
         env_prefix = 'VEKTOR_'
+
+
+class DyxlessSettings(BaseSettings):
+    api_token: Optional[str] = Field(default=None)
+
+    class Config:
+        env_prefix = 'DYXLESS_'
+
+
+class DeanonSettings(BaseSettings):
+    preferred_bot: str = Field(default='dyxless')  # 'dyxless' or 'vektor'
+
+    class Config:
+        env_prefix = 'DEANON_'
 
 
 class RuCaptchaSettings(BaseSettings):
@@ -80,6 +95,8 @@ class Settings(BaseSettings):
     dadata: DaDataSettings = Field(default_factory=DaDataSettings)
     telegram: TelegramSettings = Field(default_factory=TelegramSettings)
     vektor: VektorSettings = Field(default_factory=VektorSettings)
+    dyxless: DyxlessSettings = Field(default_factory=DyxlessSettings)
+    deanon: DeanonSettings = Field(default_factory=DeanonSettings)
     rucaptcha: RuCaptchaSettings = Field(default_factory=RuCaptchaSettings)
     proxy: ProxySettings = Field(default_factory=ProxySettings)
 
