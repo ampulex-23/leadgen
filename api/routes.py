@@ -318,6 +318,11 @@ class AddOrganizationResponse(BaseModel):
     error: Optional[str] = None
 
 
+class ExportRequest(BaseModel):
+    filter_type: Optional[str] = None  # all, enriched, deanon, problematic
+    columns: List[str] = []  # List of columns to export
+
+
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = credentials.credentials
     if not token:
@@ -1037,6 +1042,107 @@ async def get_organizations(
             page=page,
             per_page=per_page,
             pages=pages,
+        )
+
+
+@router.post('/organizations/export')
+async def export_organizations(
+    request: ExportRequest,
+    _: str = Depends(verify_token),
+):
+    """Export organizations to Excel file."""
+    import io
+    import json
+    from fastapi.responses import StreamingResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from leadgen.core.database.models import CompanyIdentification
+    from sqlalchemy import select, text
+    
+    log.info('Export started', filter_type=request.filter_type, columns=request.columns)
+    
+    async with get_session() as session:
+        # Build query based on filter
+        if request.filter_type == 'enriched':
+            query = select(CompanyIdentification).where(CompanyIdentification.inn.isnot(None))
+        elif request.filter_type == 'deanon':
+            query = select(CompanyIdentification).where(CompanyIdentification.director_phone.isnot(None))
+        elif request.filter_type == 'problematic':
+            query = select(CompanyIdentification).where(CompanyIdentification.deanon_failed == True)
+        else:
+            query = select(CompanyIdentification)
+        
+        result = await session.execute(query)
+        companies = result.scalars().all()
+        
+        # Create Excel workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.title = 'Организации'
+        
+        # Define all available columns
+        all_columns = {
+            'raw_name': 'Название',
+            'inn': 'ИНН',
+            'kpp': 'КПП',
+            'ogrn': 'ОГРН',
+            'legal_name': 'Юр. название',
+            'legal_address': 'Адрес',
+            'director_name': 'Директор',
+            'director_inn': 'ИНН директора',
+            'director_phone': 'Телефон ЛПР',
+            'okved': 'ОКВЭД',
+            'okved_name': 'Вид деятельности',
+            'employee_count': 'Сотрудников',
+            'revenue': 'Выручка',
+            'status': 'Статус',
+            'registration_date': 'Дата регистрации',
+        }
+        
+        # Use requested columns or all
+        if request.columns:
+            columns = [c for c in request.columns if c in all_columns]
+        else:
+            columns = list(all_columns.keys())
+        
+        # Header row
+        header_fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+        header_font = Font(color='FFFFFF', bold=True)
+        
+        for col_idx, col_key in enumerate(columns, 1):
+            cell = ws.cell(row=1, column=col_idx, value=all_columns[col_key])
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal='center')
+        
+        # Data rows
+        for row_idx, company in enumerate(companies, 2):
+            for col_idx, col_key in enumerate(columns, 1):
+                value = getattr(company, col_key, None)
+                if value is not None:
+                    ws.cell(row=row_idx, column=col_idx, value=str(value))
+        
+        # Auto-width columns
+        for col_idx, col_key in enumerate(columns, 1):
+            max_length = len(all_columns[col_key])
+            for row in ws.iter_rows(min_row=2, min_col=col_idx, max_col=col_idx):
+                for cell in row:
+                    if cell.value:
+                        max_length = max(max_length, len(str(cell.value)))
+            ws.column_dimensions[ws.cell(row=1, column=col_idx).column_letter].width = min(max_length + 2, 50)
+        
+        # Save to bytes
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
+        
+        log.info('Export completed', count=len(companies))
+        
+        filename = f'organizations_{request.filter_type or "all"}.xlsx'
+        return StreamingResponse(
+            output,
+            media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            headers={'Content-Disposition': f'attachment; filename={filename}'}
         )
 
 
